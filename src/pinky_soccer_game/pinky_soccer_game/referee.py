@@ -93,6 +93,8 @@ class Referee(Node):
         self.declare_parameter('wedge_wall_dist', 0.15)    # ball centre this close to a wall = 'at the wall'
         self.declare_parameter('wedge_robot_dist', 0.13)   # robot centre this close to the ball = pressed on it
         self.declare_parameter('outer_strip', FIELD_STRIP)  # playing area -> wall distance
+        self.declare_parameter('no_lines', False)          # real field (2026-11-28): no lines, play to the walls
+        self.declare_parameter('wall_inset', 0.05)         # ... the field ends this far inside the walls
         self.declare_parameter('out_timeout', 0.5)         # s behind a goal line beside the goal -> centre
         self.declare_parameter('ready_offset', 0.38)       # start pose: own goal line + this (striker/opponent)
         self.declare_parameter('robot_front', 0.049)       # bumper front, ahead of base_footprint
@@ -119,6 +121,14 @@ class Referee(Node):
         self.declare_parameter('respot_on_prepare', True)
         self.L = self.get_parameter('field_length').value
         self.W = self.get_parameter('field_width').value
+        # boundary: 'out' beyond out_l*, 'on the line' (stuck) near line_l*; no_lines -> lines = walls - inset,
+        # out only behind the goal line beside the goal past the walls (never: the walls stop the ball)
+        self.out_lx, self.out_ly = self.L / 2 + 0.01, self.W / 2 + 0.01
+        self.line_lx, self.line_ly = self.L / 2, self.W / 2
+        if self.get_parameter('no_lines').value:
+            st, ins = self.get_parameter('outer_strip').value, self.get_parameter('wall_inset').value
+            self.out_lx, self.out_ly = self.L / 2 + st + 0.03, self.W / 2 + st + 0.03
+            self.line_lx, self.line_ly = self.L / 2 + st - ins, self.W / 2 + st - ins
         self.G = self.get_parameter('goal_width').value
         self.world = self.get_parameter('world').value
         if self.get_parameter('sim_backend').value == 'mujoco':
@@ -906,12 +916,12 @@ class Referee(Node):
             # behind a goal line but beside the goal: bring it back to the centre and play on
             if not self.get_parameter('auto_ball_reset').value or self._attack_mode():
                 auto = self.get_parameter('auto_ball_reset').value
-                out = (abs(bx) > self.L / 2 + 0.01 and not in_mouth) or abs(by) > self.W / 2 + 0.01
+                out = (abs(bx) > self.out_lx and not in_mouth) or abs(by) > self.out_ly
                 pending = getattr(self, 'out_pending', False)
                 if not out and abs(bx) < self.L / 2 - 0.05 and abs(by) < self.W / 2 - 0.05:
                     self.out_armed = True        # seen back in the field: the next out counts
                 if out and not pending and getattr(self, 'out_armed', True):
-                    where = '골라인' if abs(bx) > self.L / 2 + 0.01 else '사이드라인'
+                    where = '골라인' if abs(bx) > self.out_lx else '사이드라인'
                     self.out_t, self.out_pending, pending = now, True, True
                     self.out_armed = False       # (the ball position lags the re-spot: no second out from it)
                     # out: the roles swap at once (the attacker turns back to defend right away), the ball goes
@@ -932,7 +942,7 @@ class Referee(Node):
                 if self.last_ball is None or math.hypot(bx - self.last_ball[0], by - self.last_ball[1]) > 0.02:
                     self.last_ball, self.last_move_t, self.line_called = (bx, by), now, False
                 elif not out and not getattr(self, 'line_called', False) and now - self.last_move_t > 5.0 and \
-                        (self.L / 2 - abs(bx) < 0.06 and abs(by) > self.G / 2 - 0.03 or self.W / 2 - abs(by) < 0.06):
+                        (self.line_lx - abs(bx) < 0.06 and abs(by) > self.G / 2 - 0.03 or self.line_ly - abs(by) < 0.06):
                     self.line_called = True
                     self._event('공이 라인에 붙어 로봇이 꺼낼 수 없음 - 심판 판단: "공 가운데로" 버튼')
                 # unattended test runs (auto_ball_reset): what the person would do - the stuck ball (5 s on a line,
@@ -945,7 +955,7 @@ class Referee(Node):
                         self.last_ball, self.last_move_t, self.line_called = None, now, False
                         self._attack_turnover()
                 return
-            if abs(bx) > self.L / 2 + 0.01 and not in_mouth:
+            if abs(bx) > self.out_lx and not in_mouth:
                 self.out_since = self.out_since or now
                 if now - self.out_since > self.get_parameter('out_timeout').value:
                     if self._centre_ball('골대 옆으로 나간 공 -> 중앙, 경기 계속'):   # match rule
@@ -961,8 +971,8 @@ class Referee(Node):
                 still = now - self.last_move_t
                 wedged = self._wedged(bx, by)
                 zone = self.get_parameter('wall_zone').value
-                on_wall = ((self.L / 2 - abs(bx) < zone + 0.05 and abs(by) > self.G / 2 - 0.05) or   # end line incl.
-                           self.W / 2 - abs(by) < zone)          # side line; end line up to 5 cm inside a post (r7s2)
+                on_wall = ((self.line_lx - abs(bx) < zone + 0.05 and abs(by) > self.G / 2 - 0.05) or   # end line incl.
+                           self.line_ly - abs(by) < zone)          # side line; end line up to 5 cm inside a post (r7s2)
                 if on_wall and not wedged and still > self.get_parameter('wall_stuck_time').value:
                     if self._centre_ball('공이 라인에 붙어 안 움직임 -> 공만 중앙으로, 경기 계속'):
                         self.last_ball = None

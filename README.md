@@ -113,6 +113,7 @@ ros2 launch pinky_soccer_bringup sim_duel.launch.py
 - MuJoCo 화면, 경기 창, 센서 창이 뜹니다. 경기 창에서 **경기 시작**을 누르세요.
 - 노랑은 도메인 37·토픽 `/yellow/…`, 파랑은 도메인 38·토픽 `/blue/…`를 씁니다. 예: `ROS_DOMAIN_ID=38 ros2 topic echo /blue/game/state`
 - 옵션: `avoid_opponent:=false`(몸싸움 허용), `ball_roll:=0.0003`(공 구름 저항), `win_score:=3`, `headless:=true`, `sim:=gz`(같은 구성을 Gazebo로)
+- 경기 방식 옵션: `game_mode:=free`(기본, 둘 다 공격) / `attack_defense`(공격·수비 역할 교대), `no_lines:=true`(기본, 실물처럼 흰 선을 무시하고 벽까지 경기; `false`면 라인 가드 사용), `ball_range:=size`(기본, 공 크기로 거리 추정; `floor`는 바닥 투영)
 - ⚠️ 실물 로봇을 켜 둔 동안에는 시뮬을 켜지 마세요. 시뮬도 37/38번 도메인을 씁니다.
 
 ---

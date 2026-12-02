@@ -96,6 +96,7 @@ def _robot(context, team, domain, gz_prefix, pose, L, W, G, strip, v, sim='gz'):
                     # avoid_opponent (default): the other robot nearby is an obstacle to go round
                     'use_opponent': v('avoid_opponent').lower() == 'true',
                     'orbit_radius': 0.24,                    # tighter loop round the ball: back on it sooner
+                    'no_lines': v('no_lines').lower() == 'true',   # as real_duel: play to the walls
                     'search_w': float(v('search_w')), 'w_max': float(v('turn_max'))})
     ns = team
     actions = [
@@ -135,6 +136,7 @@ def _robot(context, team, domain, gz_prefix, pose, L, W, G, strip, v, sim='gz'):
         actions.append(Node(package='pinky_soccer_vision', executable='ball_detector', namespace=ns, name='ball_detector',
              output='log', remappings=TF_REMAP,
              parameters=[{'backend': v('backend'), 'model_path': '', 'process_every_n': 1,
+                          'range_from_size': v('ball_range') == 'size',   # as real_duel
                           'field_length': L, 'field_width': W, 'goal_width': G}, SIM]))
         actions.append(Node(package='pinky_soccer_game', executable='striker', namespace=ns, name='striker',
                             output='screen', remappings=TF_REMAP, parameters=[striker]))
@@ -196,6 +198,7 @@ def launch_setup(context):
                               'auto_ball_reset': v('auto_ball_reset').lower() == 'true',
                               'drill': v('drill').lower() == 'true', 'drill_time': float(v('drill_time')),
                               'game_mode': v('game_mode'),
+                              'no_lines': v('no_lines').lower() == 'true',
                               'ready_offset': _start_offset(v), 'sim_backend': sim,
                               'yellow_initialpose_topic': '/yellow/initialpose'}, SIM]),
             Node(package='pinky_soccer_game', executable='match_ui', name='match_ui', output='screen',
@@ -246,6 +249,10 @@ def generate_launch_description():
         # attack drill: yellow alone, the ball dropped at random spots, drill_time s to score each
         DeclareLaunchArgument('game_mode', default_value='free',
                               description='attack_defense (roles, 1-minute attacks) | free (both attack)'),
+        DeclareLaunchArgument('no_lines', default_value='true',
+                              description='true: ignore the white lines, the field goes to the walls (as real_duel)'),
+        DeclareLaunchArgument('ball_range', default_value='size',
+                              description='size: ball range from its apparent size | floor (as real_duel)'),
         DeclareLaunchArgument('drill', default_value='false'),
         DeclareLaunchArgument('drill_time', default_value='60'),
         DeclareLaunchArgument('sensor_view', default_value='true',
