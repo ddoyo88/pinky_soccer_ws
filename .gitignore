@@ -22,3 +22,9 @@ src/pinky_soccer_sim/media/ronaldo.png
 
 # local notes with this site's network details
 메뉴얼
+
+# rosbag 기록 (대용량, 가이드: 저장소 제외)
+rosbag2_*/
+*.db3
+*.mcap
+*.bag
